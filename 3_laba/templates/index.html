@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Рекомендательная система книг</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <link href="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/css/tom-select.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h1>Рекомендательная система книг</h1>
+
+    <form id="prefs-form">
+      <!-- ПРЕДПОЧТЕНИЯ -->
+      <div class="section">
+        <h3>1. Ваши предпочтения</h3>
+
+        <label>Любимые жанры:</label>
+        <select name="genres" multiple placeholder="Выберите жанры...">
+          {% for g in genres %}
+            <option value="{{ g }}">{{ g }}</option>
+          {% endfor %}
+        </select>
+
+        <label>Любимые авторы:</label>
+        <select name="authors" multiple placeholder="Выберите авторов...">
+          {% for a in authors %}
+            <option value="{{ a }}">{{ a }}</option>
+          {% endfor %}
+        </select>
+
+        <label>Ключевые слова (например, ИИ, любовь):</label>
+        <select name="keywords" multiple placeholder="Введите или выберите...">
+          {% for kw in keywords %}
+            <option value="{{ kw }}">{{ kw }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- ФИЛЬТРЫ -->
+      <div class="section">
+        <h3>2. Фильтры (опционально)</h3>
+
+        <label>Только эти жанры:</label>
+        <select name="genre_filter" multiple placeholder="Любой жанр">
+          {% for g in genres %}
+            <option value="{{ g }}">{{ g }}</option>
+          {% endfor %}
+        </select>
+
+        <label>Год выпуска от:</label>
+        <input type="number" name="min_year" placeholder="например, 1950" min="1000" max="2100" />
+
+        <label>Сортировка:</label>
+        <select name="sort_by">
+          <option value="score">По релевантности (рекомендациям)</option>
+          <option value="title">По алфавиту (название)</option>
+          <option value="year">По году (сначала новые)</option>
+        </select>
+      </div>
+
+      <button type="submit">Получить рекомендации</button>
+    </form>
+
+    <!-- РЕЗУЛЬТАТЫ -->
+    <div id="results" style="display:none; margin-top: 30px;">
+      <h2>Рекомендации: <span id="count">0</span> книг</h2>
+      <button id="download-btn" class="download-btn">Скачать как JSON</button>
+      <div id="books"></div>
+    </div>
+  </div>
+
+  <script>
+    // Инициализация всех выпадающих списков
+    new TomSelect("select[name='genres']", { maxItems: 10 });
+    new TomSelect("select[name='authors']", { maxItems: 10 });
+    new TomSelect("select[name='keywords']", { 
+      create: true, 
+      maxItems: 10,
+      placeholder: "Введите или выберите слова..."
+    });
+    new TomSelect("select[name='genre_filter']", { maxItems: 10 });
+    new TomSelect("select[name='sort_by']");
+
+    // Обработка формы
+    $("#prefs-form").on("submit", function(e) {
+      e.preventDefault();
+
+      const data = {
+        genres: getValues("genres"),
+        authors: getValues("authors"),
+        keywords: getValues("keywords"),
+        genre_filter: getValues("genre_filter").length > 0 ? getValues("genre_filter") : null,
+        min_year: $("input[name='min_year']").val() || null,
+        sort_by: $("select[name='sort_by']").val()
+      };
+
+      $.ajax({
+        url: "/recommend",
+        method: "POST",
+        contentType: "application/json",
+        data: JSON.stringify(data),
+        success: function(books) {
+          $("#results").show();
+          $("#count").text(books.length);
+
+          if (books.length === 0) {
+            $("#books").html("<p style='color:#e74c3c;'>Ничего не найдено. Попробуйте другие настройки.</p>");
+            $("#download-btn").hide();
+            return;
+          }
+
+          $("#books").html(books.map(b => `
+            <div class="book">
+              <strong>${b.title}</strong><br>
+              <em>${b.author} • ${b.year} • ${b.genre}</em><br>
+              <small>${b.description}</small>
+            </div>
+          `).join(""));
+
+          $("#download-btn").show().off("click").on("click", () => {
+            const url = `/download?data=${encodeURIComponent(JSON.stringify(books))}`;
+            window.location = url;
+          });
+        },
+        error: function() {
+          alert("Ошибка сервера. Попробуйте позже.");
+        }
+      });
+    });
+
+    function getValues(name) {
+      const val = $(`select[name='${name}']`).val();
+      return val ? val : [];
+    }
+  </script>
+</body>
+</html>
