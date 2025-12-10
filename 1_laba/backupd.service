@@ -1,0 +1,14 @@
+[Unit]
+Description=Backup Daemon
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/backupd
+User=root
+WorkingDirectory=/
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
